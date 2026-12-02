@@ -5,33 +5,97 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 
+function mapAuthErrorMessage(
+  error: { message?: string; code?: string; status?: number; name?: string },
+  isId: boolean
+): string {
+  const msg = (error.message || '').toLowerCase();
+  const code = (error.code || '').toLowerCase();
+  const name = (error.name || '').toLowerCase();
+
+  // 1. Network / DNS / Unreachable Supabase Project
+  if (
+    msg.includes('fetch failed') ||
+    msg.includes('enotfound') ||
+    msg.includes('econnrefused') ||
+    msg.includes('network') ||
+    name.includes('retryablefetcherror') ||
+    error.status === 0
+  ) {
+    return isId
+      ? 'Gagal terhubung ke server autentikasi Supabase (koneksi terputus atau project Supabase sedang nonaktif/paused). Periksa koneksi/konfigurasi Supabase, atau gunakan tombol "1-Klik Demo" di bawah.'
+      : 'Unable to reach Supabase authentication server (network error or Supabase project is paused/deleted). Please verify your Supabase URL/connection or use "1-Click Demo" below.';
+  }
+
+  // 2. Unconfirmed email
+  if (msg.includes('email not confirmed') || code === 'email_not_confirmed') {
+    return isId
+      ? 'Email belum dikonfirmasi. Silakan klik tautan konfirmasi di kotak masuk email Anda terlebih dahulu.'
+      : 'Email not confirmed. Please click the confirmation link in your email inbox before signing in.';
+  }
+
+  // 3. Invalid username/email or password
+  if (
+    code === 'invalid_credentials' ||
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid email or password') ||
+    msg.includes('invalid credentials')
+  ) {
+    return isId
+      ? 'Email atau kata sandi salah. Silakan periksa kembali kredensial Anda.'
+      : 'Incorrect email or password. Please check your credentials and try again.';
+  }
+
+  // 4. Duplicate account on signup
+  if (
+    code === 'user_already_exists' ||
+    msg.includes('user already registered') ||
+    msg.includes('already been registered')
+  ) {
+    return isId
+      ? 'Email ini sudah terdaftar. Silakan masuk (Sign In) dengan akun Anda.'
+      : 'This email is already registered. Please sign in instead.';
+  }
+
+  // 5. Rate limit
+  if (msg.includes('rate limit') || error.status === 429) {
+    return isId
+      ? 'Terlalu banyak percobaan. Silakan tunggu beberapa saat sebelum mencoba lagi.'
+      : 'Too many attempts. Please wait a moment before trying again.';
+  }
+
+  return error.message || (isId ? 'Terjadi kesalahan autentikasi.' : 'Authentication error occurred.');
+}
+
 export async function login(formData: FormData) {
   const supabase = await createClient();
 
   const email = (formData.get('email') as string)?.trim();
   const password = formData.get('password') as string;
   const next = (formData.get('next') as string) || '';
+  const isId = (formData.get('locale') as string)?.toUpperCase() !== 'EN';
 
   if (!email || !password) {
-    return { error: 'Email dan kata sandi wajib diisi' };
+    return { error: isId ? 'Email dan kata sandi wajib diisi.' : 'Email and password are required.' };
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  let data: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>['data'] | null = null;
+  let error: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>['error'] | null = null;
+
+  try {
+    const res = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    data = res.data;
+    error = res.error;
+  } catch (err: unknown) {
+    const e = err as { message?: string; code?: string; status?: number; name?: string };
+    return { error: mapAuthErrorMessage(e, isId) };
+  }
 
   if (error) {
-    if (error.message.toLowerCase().includes('email not confirmed')) {
-      return {
-        error:
-          'Email belum dikonfirmasi. Silakan klik link konfirmasi di inbox email Anda, atau matikan "Confirm email" di Supabase Dashboard (Authentication -> Sign In / Providers -> Email).',
-      };
-    }
-    if (error.message.toLowerCase().includes('invalid login credentials')) {
-      return { error: 'Email atau kata sandi tidak cocok. Silakan periksa kembali.' };
-    }
-    return { error: error.message };
+    return { error: mapAuthErrorMessage(error, isId) };
   }
 
   // Check user role & connection status
@@ -95,28 +159,39 @@ export async function signup(formData: FormData) {
   const fullName = (formData.get('fullName') as string)?.trim() || email.split('@')[0];
   const rawRole = (formData.get('role') as string) || 'athlete';
   const role: 'athlete' | 'coach' = rawRole === 'coach' ? 'coach' : 'athlete';
+  const isId = (formData.get('locale') as string)?.toUpperCase() !== 'EN';
 
   if (!email || !password) {
-    return { error: 'Email dan kata sandi wajib diisi' };
+    return { error: isId ? 'Email dan kata sandi wajib diisi.' : 'Email and password are required.' };
   }
 
   if (password.length < 6) {
-    return { error: 'Kata sandi minimal 6 karakter' };
+    return { error: isId ? 'Kata sandi minimal 6 karakter.' : 'Password must be at least 6 characters.' };
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: fullName,
-        role: role,
+  let data: Awaited<ReturnType<typeof supabase.auth.signUp>>['data'] | null = null;
+  let error: Awaited<ReturnType<typeof supabase.auth.signUp>>['error'] | null = null;
+
+  try {
+    const res = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          role: role,
+        },
       },
-    },
-  });
+    });
+    data = res.data;
+    error = res.error;
+  } catch (err: unknown) {
+    const e = err as { message?: string; code?: string; status?: number; name?: string };
+    return { error: mapAuthErrorMessage(e, isId) };
+  }
 
   if (error) {
-    return { error: error.message };
+    return { error: mapAuthErrorMessage(error, isId) };
   }
 
   // If email confirmation is required in Supabase, data.session is null and data.user is created
@@ -127,31 +202,43 @@ export async function signup(formData: FormData) {
     email: email,
     needsEmailConfirmation,
     message: needsEmailConfirmation
-      ? `Tautan konfirmasi telah dikirim ke ${email}. Silakan buka email Anda untuk mengaktifkan akun.`
-      : 'Registrasi akun berhasil! Silakan masukkan kata sandi untuk masuk.',
+      ? (isId
+          ? `Tautan konfirmasi telah dikirim ke ${email}. Silakan buka email Anda untuk mengaktifkan akun.`
+          : `A confirmation link has been sent to ${email}. Please check your email to activate your account.`)
+      : (isId
+          ? 'Registrasi akun berhasil! Silakan masukkan kata sandi untuk masuk.'
+          : 'Account registered successfully! Please enter your password to sign in.'),
   };
 }
 
 export async function resendConfirmation(formData: FormData) {
   const supabase = await createClient();
   const email = (formData.get('email') as string)?.trim();
+  const isId = (formData.get('locale') as string)?.toUpperCase() !== 'EN';
 
   if (!email) {
-    return { error: 'Alamat email wajib diisi.' };
+    return { error: isId ? 'Alamat email wajib diisi.' : 'Email address is required.' };
   }
 
-  const { error } = await supabase.auth.resend({
-    type: 'signup',
-    email,
-  });
+  try {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+    });
 
-  if (error) {
-    return { error: error.message };
+    if (error) {
+      return { error: mapAuthErrorMessage(error, isId) };
+    }
+  } catch (err: unknown) {
+    const e = err as { message?: string; code?: string; status?: number; name?: string };
+    return { error: mapAuthErrorMessage(e, isId) };
   }
 
   return {
     success: true,
-    message: `Tautan verifikasi baru berhasil dikirim ke ${email}. Periksa kotak masuk dan folder spam.`,
+    message: isId
+      ? `Tautan verifikasi baru berhasil dikirim ke ${email}. Periksa kotak masuk dan folder spam.`
+      : `A new verification link has been sent to ${email}. Check your inbox and spam folder.`,
   };
 }
 

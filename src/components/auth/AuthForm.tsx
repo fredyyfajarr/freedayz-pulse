@@ -54,6 +54,7 @@ export default function AuthForm({ initialMode = 'login' }: Props) {
     setResendStatus(null);
     const fd = new FormData();
     fd.set('email', targetEmail);
+    fd.set('locale', language);
     const res = await resendConfirmation(fd);
     if (res?.error) {
       setResendStatus(res.error);
@@ -77,6 +78,7 @@ export default function AuthForm({ initialMode = 'login' }: Props) {
     formData.set('role', role);
     formData.set('email', email);
     formData.set('password', password);
+    formData.set('locale', language);
     if (mode === 'register') {
       formData.set('fullName', fullName);
     }
@@ -329,24 +331,30 @@ export default function AuthForm({ initialMode = 'login' }: Props) {
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                 <div className="flex-1 font-medium leading-relaxed">{errorMsg}</div>
               </div>
-              {errorMsg.toLowerCase().includes('belum dikonfirmasi') && email && (
-                <div className="pt-1 border-t border-rose-200 dark:border-rose-800/60 flex items-center justify-between font-mono">
-                  <button
-                    type="button"
-                    disabled={resending}
-                    onClick={() => handleResend(email)}
-                    className="text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
-                    <span>{resending ? 'Mengirim...' : 'Kirim Ulang Email Konfirmasi'}</span>
-                  </button>
-                  {resendStatus && (
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans">
-                      Terkirim!
-                    </span>
-                  )}
-                </div>
-              )}
+              {(errorMsg.toLowerCase().includes('belum dikonfirmasi') ||
+                errorMsg.toLowerCase().includes('not confirmed')) &&
+                email && (
+                  <div className="pt-1 border-t border-rose-200 dark:border-rose-800/60 flex items-center justify-between font-mono">
+                    <button
+                      type="button"
+                      disabled={resending}
+                      onClick={() => handleResend(email)}
+                      className="text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
+                      <span>
+                        {resending
+                          ? (isId ? 'Mengirim...' : 'Resending...')
+                          : (isId ? 'Kirim Ulang Email Konfirmasi' : 'Resend Confirmation Email')}
+                      </span>
+                    </button>
+                    {resendStatus && (
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans">
+                        {isId ? 'Terkirim!' : 'Sent!'}
+                      </span>
+                    )}
+                  </div>
+                )}
             </div>
           )}
 
