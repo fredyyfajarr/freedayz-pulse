@@ -30,17 +30,80 @@ export class LocalFileActivityRepository implements IActivityRepository {
     }
   }
 
+  private isSyntheticId(id: unknown): boolean {
+    return typeof id === 'string' && id.startsWith('9000000');
+  }
+
+  private getSyntheticDayShiftDays(newestSyntheticDate: Date, now: Date): number {
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const newestMidnight = new Date(
+      newestSyntheticDate.getFullYear(),
+      newestSyntheticDate.getMonth(),
+      newestSyntheticDate.getDate(),
+      0,
+      0,
+      0,
+      0
+    );
+    return Math.round((todayMidnight.getTime() - newestMidnight.getTime()) / 86400000);
+  }
+
+  private formatLocalDateTimeStr(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+  }
+
+  private async getSyntheticShiftDaysFromActivities(): Promise<number> {
+    try {
+      const data = await fs.readFile(this.activitiesFile, 'utf-8');
+      const list: Array<{ id?: string; startTime?: string }> = JSON.parse(data);
+      const newestSynthetic = list.find(item => this.isSyntheticId(item.id) && item.startTime);
+      if (!newestSynthetic?.startTime) return 0;
+      return this.getSyntheticDayShiftDays(new Date(newestSynthetic.startTime), new Date());
+    } catch {
+      return 0;
+    }
+  }
+
   public async getAllActivities(): Promise<Activity[]> {
     await this.ensureDirs();
     try {
       const data = await fs.readFile(this.activitiesFile, 'utf-8');
-      const list: any[] = JSON.parse(data);
-      return list.map(item => ({
-        ...item,
-        startTime: new Date(item.startTime),
-      }));
-    } catch (err: any) {
-      if (err.code === 'ENOENT') return [];
+      const list: Record<string, unknown>[] = JSON.parse(data);
+      const now = new Date();
+      const newestSynthetic = list.find(item => this.isSyntheticId(item.id) && typeof item.startTime === 'string');
+      const dayShiftDays = newestSynthetic
+        ? this.getSyntheticDayShiftDays(new Date(newestSynthetic.startTime as string), now)
+        : 0;
+      const dayShiftMs = dayShiftDays * 86400000;
+
+      return list.map(item => {
+        const rawStart = new Date(item.startTime as string);
+        if (this.isSyntheticId(item.id) && dayShiftDays !== 0) {
+          let shiftedMs = rawStart.getTime() + dayShiftMs;
+          if (shiftedMs > now.getTime()) {
+            const todayMidnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+            shiftedMs = Math.max(todayMidnightMs + 60000, now.getTime() - 60000);
+          }
+          const shiftedDate = new Date(shiftedMs);
+          return {
+            ...(item as unknown as Activity),
+            startTime: shiftedDate,
+            startTimeLocalStr: this.formatLocalDateTimeStr(shiftedDate),
+          };
+        }
+        return {
+          ...(item as unknown as Activity),
+          startTime: rawStart,
+        };
+      });
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === 'ENOENT') return [];
       console.error('Error reading activities cache:', err);
       return [];
     }
@@ -107,13 +170,23 @@ export class LocalFileActivityRepository implements IActivityRepository {
     await this.ensureDirs();
     try {
       const data = await fs.readFile(this.prsFile, 'utf-8');
-      const list: any[] = JSON.parse(data);
-      return list.map(item => ({
-        ...item,
-        dateAchieved: new Date(item.dateAchieved),
-      }));
-    } catch (err: any) {
-      if (err.code === 'ENOENT') return [];
+      const list: Record<string, unknown>[] = JSON.parse(data);
+      const dayShiftDays = await this.getSyntheticShiftDaysFromActivities();
+      const dayShiftMs = dayShiftDays * 86400000;
+
+      return list.map(item => {
+        const rawDate = new Date(item.dateAchieved as string);
+        const adjustedDate =
+          this.isSyntheticId(item.activityId) && dayShiftDays !== 0
+            ? new Date(rawDate.getTime() + dayShiftMs)
+            : rawDate;
+        return {
+          ...(item as unknown as BestEffort),
+          dateAchieved: adjustedDate,
+        };
+      });
+    } catch (err: unknown) {
+      if ((err as { code?: string })?.code === 'ENOENT') return [];
       return [];
     }
   }

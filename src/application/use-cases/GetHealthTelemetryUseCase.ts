@@ -86,10 +86,54 @@ export class GetHealthTelemetryUseCase {
     return snapshot;
   }
 
+  private shiftCalendarDate(dateStr: string, shiftDays: number): string {
+    const parts = dateStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+    const d = new Date(parts[0], parts[1] - 1, parts[2] + shiftDays, 12, 0, 0, 0);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   private async readCache(): Promise<HealthTelemetrySnapshot | null> {
     try {
       const raw = await fs.readFile(this.cacheFilePath, 'utf8');
-      return JSON.parse(raw) as HealthTelemetrySnapshot;
+      const snapshot = JSON.parse(raw) as HealthTelemetrySnapshot;
+
+      // Keep synthetic demo recovery snapshot aligned with current calendar dates
+      if (!this.garminClient.isConfigured() && snapshot.dailySummary?.calendarDate) {
+        const parts = snapshot.dailySummary.calendarDate.split('-').map(Number);
+        if (parts.length === 3 && !parts.some(Number.isNaN)) {
+          const now = new Date();
+          const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+          const snapMidnight = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+          const shiftDays = Math.round((todayMidnight.getTime() - snapMidnight.getTime()) / 86400000);
+
+          if (shiftDays !== 0) {
+            snapshot.dailySummary = {
+              ...snapshot.dailySummary,
+              calendarDate: this.shiftCalendarDate(snapshot.dailySummary.calendarDate, shiftDays),
+            };
+            snapshot.dailyHistory = (snapshot.dailyHistory || []).map(d => ({
+              ...d,
+              calendarDate: this.shiftCalendarDate(d.calendarDate, shiftDays),
+            }));
+            if (snapshot.latestHrv) {
+              snapshot.latestHrv = {
+                ...snapshot.latestHrv,
+                calendarDate: this.shiftCalendarDate(snapshot.latestHrv.calendarDate, shiftDays),
+              };
+            }
+            snapshot.hrvHistory = (snapshot.hrvHistory || []).map(h => ({
+              ...h,
+              calendarDate: this.shiftCalendarDate(h.calendarDate, shiftDays),
+            }));
+          }
+        }
+      }
+
+      return snapshot;
     } catch {
       return null;
     }

@@ -36,7 +36,7 @@ async function testFlows() {
         if (t.url === '/api/dashboard') {
           extra = ` (Hero Km: ${data.hero?.currentWeekDistanceKm ?? 'N/A'}, Activities: ${data.recentActivities?.length ?? 0})`;
         } else if (t.url === '/api/fitness') {
-          extra = ` (Fitness: ${data.summary?.currentFitness ?? 'N/A'}, Fatigue: ${data.summary?.currentFatigue ?? 'N/A'}, Form: ${data.summary?.currentForm ?? 'N/A'})`;
+          extra = ` (Fitness: ${data.currentFitness ?? 'N/A'}, Fatigue: ${data.currentFatigue ?? 'N/A'}, Form: ${data.currentForm ?? 'N/A'})`;
         } else if (t.url === '/api/activities') {
           extra = ` (Total Activities: ${Array.isArray(data) ? data.length : data.activities?.length ?? 'OK'})`;
         } else if (t.url.includes('/api/activities/9000000001')) {
