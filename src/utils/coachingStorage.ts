@@ -23,6 +23,14 @@ const REGISTERED_COACHES_KEY = 'fdz_pulse_registered_coaches_v2';
 const COACH_PLANS_KEY = 'fdz_pulse_coach_programs_v2';
 
 export class CoachingStorage {
+  private static uniqueSeq = 0;
+
+  private static nextId(prefix: string): string {
+    this.uniqueSeq += 1;
+    const rand = Math.random().toString(36).slice(2, 6);
+    return `${prefix}-${Date.now()}-${this.uniqueSeq}-${rand}`;
+  }
+
   // --- SQUAD ATHLETES (DYNAMIC ROSTER) ---
   public static getSquadAthletes(coachId?: string): SquadAthlete[] {
     if (typeof window === 'undefined') return [];
@@ -59,7 +67,7 @@ export class CoachingStorage {
 
     const newAthlete: SquadAthlete = {
       ...athleteData,
-      id: `ath-${Date.now()}`,
+      id: this.nextId('ath'),
       joinedAt: new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'short',
@@ -273,11 +281,29 @@ export class CoachingStorage {
         return INITIAL_COACH_TASKS;
       }
       const loaded: CoachTask[] = JSON.parse(stored);
-      // Clean out any legacy mock tasks referencing dummy coaches
-      return loaded.filter(t => {
-        const c = (t.coachName || '').toLowerCase();
-        return !c.includes('faisal') && !c.includes('dani');
-      });
+      // Clean out any legacy mock tasks referencing dummy coaches & heal duplicate IDs
+      const seenIds = new Set<string>();
+      let hasDuplicates = false;
+      const cleaned = loaded
+        .filter(t => {
+          const c = (t.coachName || '').toLowerCase();
+          return !c.includes('faisal') && !c.includes('dani');
+        })
+        .map(t => {
+          if (!t.id || seenIds.has(t.id)) {
+            hasDuplicates = true;
+            const uniqueId = this.nextId('task');
+            seenIds.add(uniqueId);
+            return { ...t, id: uniqueId };
+          }
+          seenIds.add(t.id);
+          return t;
+        });
+
+      if (hasDuplicates) {
+        localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(cleaned));
+      }
+      return cleaned;
     } catch {
       return INITIAL_COACH_TASKS;
     }
@@ -298,7 +324,7 @@ export class CoachingStorage {
     const tasks = this.getTasks();
     const newTask: CoachTask = {
       ...taskData,
-      id: `task-${Date.now()}`,
+      id: this.nextId('task'),
     };
     const updated = [newTask, ...tasks];
     if (typeof window !== 'undefined') {
@@ -374,7 +400,7 @@ export class CoachingStorage {
     const items = this.getRABItems();
     const newItem: RABItem = {
       ...itemData,
-      id: `rab-${Date.now()}`,
+      id: this.nextId('rab'),
       totalPriceIdr: itemData.volume * itemData.unitPriceIdr,
     };
     const updated = [...items, newItem];
