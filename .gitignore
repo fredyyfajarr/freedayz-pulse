@@ -45,3 +45,9 @@ next-env.d.ts
 
 # local testing credentials for submission zip (never commit personal keys)
 GARMIN-API-KEY-TESTING.txt
+
+# local academic reports & manual book (keep local for zip submission, do not push to github)
+/docs/
+
+# local submission archives
+*.zip
