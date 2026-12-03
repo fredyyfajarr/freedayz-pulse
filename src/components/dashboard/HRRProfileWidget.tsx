@@ -10,7 +10,9 @@ export default function HRRProfileWidget() {
   const { language } = useLanguage();
   const isId = language === 'ID';
 
-  const [hrSettings, setHrSettings] = useState<CustomHRSettings | null>(null);
+  const [hrSettings, setHrSettings] = useState<CustomHRSettings>(() =>
+    HRProfileCalculator.getFallbackSettings()
+  );
 
   useEffect(() => {
     const loadSettings = () => {
@@ -32,7 +34,7 @@ export default function HRRProfileWidget() {
       undefined,
       undefined,
       undefined,
-      hrSettings || undefined
+      hrSettings
     );
   }, [hrSettings]);
 

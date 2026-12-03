@@ -45,7 +45,9 @@ export default function HeartRateZonesCard({
   const { language } = useLanguage();
   const isId = language === 'ID';
 
-  const [hrSettings, setHrSettings] = React.useState<CustomHRSettings | null>(null);
+  const [hrSettings, setHrSettings] = React.useState<CustomHRSettings>(() =>
+    HRProfileCalculator.getFallbackSettings(restingHr ?? 51, maxHr ?? 201)
+  );
 
   React.useEffect(() => {
     const loadSettings = () => {
@@ -67,7 +69,7 @@ export default function HeartRateZonesCard({
       maxHr,
       undefined,
       customZones,
-      hrSettings || undefined
+      hrSettings
     );
   }, [restingHr, maxHr, customZones, hrSettings]);
 
