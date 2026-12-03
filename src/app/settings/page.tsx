@@ -9,6 +9,8 @@ import GarminConnectionCard from '@/components/profile/GarminConnectionCard';
 import CoachClubSettingsCard from '@/components/profile/CoachClubSettingsCard';
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentUserAccess } from '@/utils/athleteAccess';
+import { GarminApiClient } from '@/infrastructure/garmin/GarminApiClient';
+import { GetHealthTelemetryUseCase } from '@/application/use-cases/GetHealthTelemetryUseCase';
 import { Settings, Watch, ShieldCheck } from 'lucide-react';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -71,7 +73,13 @@ export default async function SettingsPage() {
   // ATHLETE SETTINGS
   const activities = await container.repository.getAllActivities();
   const biometrics = AthleteSettingsManager.getSettings();
-  const healthSnapshot = await container.healthUseCase.execute();
+  const userGarminClient = access.garminApiKey
+    ? new GarminApiClient(undefined, access.garminApiKey)
+    : container.garminClient;
+  const userHealthUseCase = !isDemoMode && user?.id
+    ? new GetHealthTelemetryUseCase(userGarminClient, container.repository, user.id)
+    : container.healthUseCase;
+  const healthSnapshot = await userHealthUseCase.execute();
   const garmin7dAvgRhr = healthSnapshot.dailySummary?.lastSevenDaysAvgRestingHeartRate ?? healthSnapshot.dailySummary?.restingHeartRate ?? 52;
 
   const mergedBiometrics = {

@@ -6,6 +6,8 @@ import CoachRecoveryHub from '@/components/coach/CoachRecoveryHub';
 import NewAthleteSetupCard from '@/components/dashboard/NewAthleteSetupCard';
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentUserAccess } from '@/utils/athleteAccess';
+import { GarminApiClient } from '@/infrastructure/garmin/GarminApiClient';
+import { GetHealthTelemetryUseCase } from '@/application/use-cases/GetHealthTelemetryUseCase';
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
@@ -41,7 +43,14 @@ export default async function RecoveryPage() {
     );
   }
 
-  const snapshot = await container.healthUseCase.execute();
+  const userGarminClient = access.garminApiKey
+    ? new GarminApiClient(undefined, access.garminApiKey)
+    : container.garminClient;
+  const userHealthUseCase = !access.isDemoMode && access.user?.id
+    ? new GetHealthTelemetryUseCase(userGarminClient, container.repository, access.user.id)
+    : container.healthUseCase;
+
+  const snapshot = await userHealthUseCase.execute();
 
   return <RecoveryPageClient snapshot={snapshot} />;
 }

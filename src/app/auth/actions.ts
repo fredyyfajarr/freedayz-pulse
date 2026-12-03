@@ -247,6 +247,13 @@ export async function saveGarminConnection(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
+    const cookieStore = await cookies();
+    if (cookieStore.get('pulse_demo_mode')?.value === '1') {
+      return {
+        error:
+          'Mode Demo 1-Klik bersifat statis. Masuk dengan akun terdaftar untuk menghubungkan API Key Garmin pribadi Anda.',
+      };
+    }
     return { error: 'Sesi kedaluwarsa, silakan masuk kembali.' };
   }
 
@@ -300,6 +307,13 @@ export async function updateAthleteBiodata(formData: FormData) {
   } = await supabase.auth.getUser();
 
   if (!user) {
+    const cookieStore = await cookies();
+    if (cookieStore.get('pulse_demo_mode')?.value === '1') {
+      return {
+        error:
+          'Mode Demo 1-Klik bersifat statis (read-only). Masuk dengan akun terdaftar untuk menyimpan biodata permanen.',
+      };
+    }
     return { error: 'Sesi kedaluwarsa, silakan masuk kembali.' };
   }
 

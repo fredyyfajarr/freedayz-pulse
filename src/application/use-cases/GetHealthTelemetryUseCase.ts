@@ -7,12 +7,19 @@ import { VO2MaxCalculator } from '@/domain/services/VO2MaxCalculator';
 
 export class GetHealthTelemetryUseCase {
   private cacheFilePath: string;
+  private isDemoCache: boolean;
 
   constructor(
     private garminClient: IGarminClient,
-    private repository: IActivityRepository
+    private repository: IActivityRepository,
+    userId?: string
   ) {
-    this.cacheFilePath = path.join(process.cwd(), 'data', 'health-snapshot.json');
+    const isRealUser =
+      Boolean(userId) && userId !== '00000000-0000-0000-0000-000000000001';
+    this.isDemoCache = !isRealUser;
+    this.cacheFilePath = isRealUser
+      ? path.join(process.cwd(), 'data', 'user-cache', `health-${userId}.json`)
+      : path.join(process.cwd(), 'data', 'health-snapshot.json');
   }
 
   public async execute(forceRefresh: boolean = false): Promise<HealthTelemetrySnapshot> {
@@ -102,7 +109,7 @@ export class GetHealthTelemetryUseCase {
       const snapshot = JSON.parse(raw) as HealthTelemetrySnapshot;
 
       // Keep synthetic demo recovery snapshot aligned with current calendar dates
-      if (!this.garminClient.isConfigured() && snapshot.dailySummary?.calendarDate) {
+      if (this.isDemoCache && !this.garminClient.isConfigured() && snapshot.dailySummary?.calendarDate) {
         const parts = snapshot.dailySummary.calendarDate.split('-').map(Number);
         if (parts.length === 3 && !parts.some(Number.isNaN)) {
           const now = new Date();
@@ -140,7 +147,12 @@ export class GetHealthTelemetryUseCase {
   }
 
   private async writeCache(snapshot: HealthTelemetrySnapshot): Promise<void> {
+    if (this.isDemoCache) {
+      // Never overwrite static demo data/health-snapshot.json during runtime
+      return;
+    }
     try {
+      await fs.mkdir(path.dirname(this.cacheFilePath), { recursive: true });
       await fs.writeFile(this.cacheFilePath, JSON.stringify(snapshot, null, 2), 'utf8');
     } catch (err) {
       console.warn('Failed to cache health snapshot:', err);

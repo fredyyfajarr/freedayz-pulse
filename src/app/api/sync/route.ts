@@ -58,9 +58,11 @@ export async function POST(request: Request) {
     const syncUseCase = userApiKey
       ? new SyncActivitiesUseCase(garminClient, container.repository)
       : container.syncUseCase;
-    const healthUseCase = userApiKey
-      ? new GetHealthTelemetryUseCase(garminClient, container.repository)
-      : container.healthUseCase;
+    const healthUseCase = new GetHealthTelemetryUseCase(
+      garminClient,
+      container.repository,
+      auth.user.id
+    );
 
     const [syncResult, healthResult] = await Promise.allSettled([
       syncUseCase.execute(force),

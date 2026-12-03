@@ -18,6 +18,9 @@ import AthleteCoachTasksWidget from '@/components/dashboard/AthleteCoachTasksWid
 import { ACWRCalculator } from '@/domain/services/ACWRCalculator';
 import { createClient } from '@/utils/supabase/server';
 import { getCurrentUserAccess } from '@/utils/athleteAccess';
+import { GarminApiClient } from '@/infrastructure/garmin/GarminApiClient';
+import { SyncActivitiesUseCase } from '@/application/use-cases/SyncActivitiesUseCase';
+import { GetHealthTelemetryUseCase } from '@/application/use-cases/GetHealthTelemetryUseCase';
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
@@ -38,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DashboardPage() {
   // Auth User, Role & Telemetry Access Inspection
   const access = await getCurrentUserAccess();
-  const { user, isCoach, isDemoMode, hasTelemetryAccess, fullName, email: userEmail, weeklyTargetKm } = access;
+  const { user, isCoach, isDemoMode, hasTelemetryAccess, fullName, email: userEmail, weeklyTargetKm, garminApiKey } = access;
 
   // 1. DEDICATED COACH PORTAL (Zero athlete telemetry widgets)
   if (isCoach) {
@@ -66,19 +69,28 @@ export default async function DashboardPage() {
     );
   }
 
-  // If repository empty and user is connected Garmin user, run initial sync with Garmin (never in demo mode)
+  const userGarminClient = garminApiKey
+    ? new GarminApiClient(undefined, garminApiKey)
+    : container.garminClient;
+
+  // If repository empty and user is connected Garmin user, run initial sync with user's BYOK key (never in demo mode)
   const existing = await container.repository.getAllActivities();
-  if (existing.length === 0 && !isDemoMode) {
+  if (existing.length === 0 && !isDemoMode && userGarminClient.isConfigured()) {
     try {
-      await container.syncUseCase.execute(false);
+      const userSyncUseCase = new SyncActivitiesUseCase(userGarminClient, container.repository);
+      await userSyncUseCase.execute(false);
     } catch (err) {
       console.warn('Initial sync warning:', err);
     }
   }
 
+  const userHealthUseCase = !isDemoMode && user?.id
+    ? new GetHealthTelemetryUseCase(userGarminClient, container.repository, user.id)
+    : container.healthUseCase;
+
   const [summary, healthSnapshot] = await Promise.all([
     container.dashboardUseCase.execute(),
-    container.healthUseCase.execute(),
+    userHealthUseCase.execute(false),
   ]);
 
   // Acute-to-Chronic Workload Ratio (Injury Risk Prevention Radar)

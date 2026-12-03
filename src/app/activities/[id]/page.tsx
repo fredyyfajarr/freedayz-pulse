@@ -3,6 +3,8 @@ import { container } from '@/infrastructure/di/container';
 import { notFound, redirect } from 'next/navigation';
 import { AthleteSettingsManager } from '@/infrastructure/persistence/AthleteSettingsManager';
 import { getCurrentUserAccess } from '@/utils/athleteAccess';
+import { GarminApiClient } from '@/infrastructure/garmin/GarminApiClient';
+import { GetActivityDetailUseCase } from '@/application/use-cases/GetActivityDetailUseCase';
 import NewAthleteSetupCard from '@/components/dashboard/NewAthleteSetupCard';
 import ActivityHeroHeader from '@/components/activity/ActivityHeroHeader';
 import RouteMap from '@/components/activity/RouteMap';
@@ -56,8 +58,15 @@ export default async function ActivityDetailPage({
   let result;
   let allActivities = [];
   try {
+    const detailUseCase = !access.isDemoMode && access.garminApiKey
+      ? new GetActivityDetailUseCase(
+          container.repository,
+          new GarminApiClient(undefined, access.garminApiKey)
+        )
+      : container.activityDetailUseCase;
+
     const [detailRes, allActs] = await Promise.all([
-      container.activityDetailUseCase.execute(id),
+      detailUseCase.execute(id),
       container.repository.getAllActivities(),
     ]);
     result = detailRes;

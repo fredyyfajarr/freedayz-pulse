@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime per-user telemetry cache (keep demo static data pristine)
+/data/user-cache/
