@@ -159,7 +159,7 @@ const WORKOUT_BLUEPRINTS = [
 ];
 
 function main() {
-  console.log('Generating 100% synthetic, sports-science dummy data for athlete Bimo Pratama...');
+  console.log('Generating 100% synthetic, sports-science dummy data for athlete Muhammad Aziz Mufashal...');
   
   const activities = [];
   const baseDate = new Date('2026-11-23T06:00:00.000Z');

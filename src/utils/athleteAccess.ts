@@ -26,7 +26,22 @@ export async function getCurrentUserAccess(): Promise<CurrentUserAccess> {
   } = await supabase.auth.getUser();
 
   const cookieStore = await cookies();
-  const isDemoCookie = cookieStore.get('pulse_demo_mode')?.value === '1';
+  const demoCookie = cookieStore.get('pulse_demo_mode')?.value;
+  const isDemoCookie = demoCookie === '1' || demoCookie === 'coach';
+
+  if (!user && demoCookie === 'coach') {
+    return {
+      user: null,
+      role: 'coach',
+      isCoach: true,
+      isGarminConnected: false,
+      isDemoMode: true,
+      hasTelemetryAccess: false,
+      fullName: 'Silvani Putri',
+      email: 'silvani.putri@freedayzz.pulse',
+      weeklyTargetKm: 35,
+    };
+  }
 
   if (!user && isDemoCookie) {
     return {
@@ -36,8 +51,8 @@ export async function getCurrentUserAccess(): Promise<CurrentUserAccess> {
       isGarminConnected: false,
       isDemoMode: true,
       hasTelemetryAccess: true,
-      fullName: 'Bimo Pratama',
-      email: 'bimo.pratama@freedayzz.pulse',
+      fullName: 'Muhammad Aziz Mufashal',
+      email: 'muhammad.aziz@freedayzz.pulse',
       weeklyTargetKm: 35,
     };
   }

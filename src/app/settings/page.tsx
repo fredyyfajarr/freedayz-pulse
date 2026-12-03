@@ -59,10 +59,10 @@ export default async function SettingsPage() {
         {/* 2. Coach Profile & Club License Settings */}
         <CoachClubSettingsCard
           initialProfile={{
-            fullName: userMeta.full_name || user?.email?.split('@')[0] || 'Coach',
-            email: user?.email || '',
+            fullName: isDemoMode ? 'Silvani Putri' : (userMeta.full_name || user?.email?.split('@')[0] || 'Coach'),
+            email: isDemoMode ? 'silvani.putri@freedayzz.pulse' : (user?.email || ''),
             runningClub: userMeta.running_club || 'Freedayzz Athletic Club',
-            userId: user?.id || '',
+            userId: isDemoMode ? 'demo-coach-silvani' : (user?.id || ''),
             specialization: userMeta.coaching_specialization || 'Endurance & Marathon Periodization Coach',
           }}
         />
@@ -89,8 +89,8 @@ export default async function SettingsPage() {
 
   const initialProfile = isDemoMode
     ? {
-        fullName: 'Bimo Pratama',
-        email: 'bimo.pratama@freedayzz.pulse',
+        fullName: 'Muhammad Aziz Mufashal',
+        email: 'muhammad.aziz@freedayzz.pulse',
         role: 'athlete',
         gender: 'male',
         birthDate: '1999-04-12',

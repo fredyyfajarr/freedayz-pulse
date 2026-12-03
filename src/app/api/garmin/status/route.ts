@@ -25,7 +25,7 @@ export async function GET() {
       lastSyncIso: lastSync ? lastSync.toISOString() : new Date().toISOString(),
       activityCount: allActivities.length,
       mode: 'demo_static',
-      message: 'Demo Telemetri: Sensor Garmin tersinkronisasi (Mode Statis Bimo Pratama)',
+      message: 'Demo Telemetri: Sensor Garmin tersinkronisasi (Mode Statis Muhammad Aziz Mufashal)',
     });
   }
 

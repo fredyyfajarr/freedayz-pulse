@@ -148,6 +148,83 @@ export default function CoachDashboard({ coachName, coachEmail, userId }: Props)
       });
     }
 
+    // 1b. Seed realistic demo squad & training plans ONLY for Demo Coach (Silvani Putri)
+    if (userId === 'demo-coach-silvani' && typeof window !== 'undefined') {
+      const seededKey = 'fdz_demo_coach_silvani_seeded_v1';
+      if (!localStorage.getItem(seededKey)) {
+        localStorage.setItem(seededKey, '1');
+        if (CoachingStorage.getSquadAthletes().length === 0) {
+          CoachingStorage.addSquadAthlete({
+            coachId: 'demo-coach-silvani',
+            name: 'Muhammad Aziz Mufashal',
+            email: 'muhammad.aziz@freedayzz.pulse',
+            targetRace: 'Jakarta Half Marathon 21K',
+            acwr: 1.08,
+            acwrZone: 'SWEET_SPOT',
+            weeklyMileageKm: 32.4,
+            targetWeeklyKm: 35,
+            lastSession: 'Lactate Threshold Tempo Run 5K',
+            tsb: -4.2,
+            packageTier: 'Half Marathon Performance',
+            ctl: 34.5,
+            atl: 38.7,
+            hrvStatus: 'BALANCED',
+            rhrBpm: 50,
+            sleepScore: 88,
+          });
+        }
+        if (CoachingStorage.getTasks().length === 0) {
+          CoachingStorage.addTask({
+            athleteId: 'demo-ath-aziz',
+            athleteName: 'Muhammad Aziz Mufashal',
+            coachName: 'Silvani Putri',
+            title: 'Zona 2 Aerobic Base Building 8K',
+            type: 'LONG_RUN',
+            dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+            targetDistanceKm: 8,
+            targetPace: '5:20 - 5:45 /km',
+            targetHrZone: 'Zona 2 (145 - 162 BPM)',
+            instructions: 'Pertahankan detak jantung di zona aerobik santai, fokus pada cadence 175+ spm.',
+            status: 'PENDING',
+          });
+          const doneTask = CoachingStorage.addTask({
+            athleteId: 'demo-ath-aziz',
+            athleteName: 'Muhammad Aziz Mufashal',
+            coachName: 'Silvani Putri',
+            title: 'Lactate Threshold Tempo Run 5K',
+            type: 'TEMPO',
+            dueDate: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+            targetDistanceKm: 5,
+            targetPace: '4:15 - 4:25 /km',
+            targetHrZone: 'Zona 4 (177 - 188 BPM)',
+            instructions: 'Pemanasan 1.5km, lanjut 5km pace tempo konstan di lintasan GBK.',
+            status: 'PENDING',
+          });
+          CoachingStorage.completeTask(doneTask.id, 7, 'Pace stabil 4:18/km, napas terkontrol hingga akhir sesi.');
+        }
+        if (CoachingStorage.getCoachPrograms(coachKey).length === 0) {
+          CoachingStorage.addCoachProgram(coachKey, {
+            id: 'demo-prog-hm-1',
+            title: 'Half Marathon Endurance Periodization (8 Minggu)',
+            category: 'HM',
+            durationWeeks: 8,
+            description: 'Program terstruktur menuju 21.1K sub-1:40 dengan kombinasi Zona 2 base & Tempo.',
+            targetPace: '4:45 - 5:30 /km',
+            targetHrZone: 'Zona 2 - Zona 4',
+          });
+          CoachingStorage.addCoachProgram(coachKey, {
+            id: 'demo-prog-5k-1',
+            title: '5K Speed & VO2Max Track Block (6 Minggu)',
+            category: '5K',
+            durationWeeks: 6,
+            description: 'Fokus peningkatan VO2Max dan ambang laktat lewat interval lintasan 400m–1000m.',
+            targetPace: '3:55 - 4:20 /km',
+            targetHrZone: 'Zona 4 - Zona 5',
+          });
+        }
+      }
+    }
+
     // 2. Load dynamic plans created by this coach
     const loadPlans = () => {
       const stored = CoachingStorage.getCoachPrograms(coachKey);

@@ -57,7 +57,7 @@ export default function Sidebar() {
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<'athlete' | 'coach' | 'admin'>('athlete');
 
-  // Load user role dynamically from Supabase session
+  // Load user role dynamically from Supabase session or Demo cookie
   useEffect(() => {
     async function loadUserRole() {
       try {
@@ -68,8 +68,13 @@ export default function Sidebar() {
           if (role) {
             setUserRole(role);
           }
+          return;
         }
       } catch {}
+
+      if (typeof document !== 'undefined' && document.cookie.includes('pulse_demo_mode=coach')) {
+        setUserRole('coach');
+      }
     }
     loadUserRole();
 

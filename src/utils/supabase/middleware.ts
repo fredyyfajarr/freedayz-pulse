@@ -54,7 +54,8 @@ export async function updateSession(request: NextRequest) {
 
   const isAuthRoute = pathname === '/login' || pathname === '/register';
 
-  const isDemoCookie = request.cookies.get('pulse_demo_mode')?.value === '1';
+  const demoCookie = request.cookies.get('pulse_demo_mode')?.value;
+  const isDemoCookie = demoCookie === '1' || demoCookie === 'coach';
 
   // 1. If unauthenticated visitor tries to access protected route -> redirect to /login
   if (!user && !isDemoCookie && isProtectedRoute) {
@@ -84,28 +85,26 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  // 3. If a Coach tries to access athlete-exclusive routes -> redirect directly to /dashboard
-  if (user) {
-    const role = user.user_metadata?.role;
-    if (role === 'coach') {
-      // Only onboarding (Garmin BYOK key setup) is athlete-exclusive;
-      // Coaches have full access to /dashboard, /activities, /fitness, /recovery, /records, and /settings
-      const athleteExclusiveRoutes = ['/onboarding'];
-      const isAthleteRoute = athleteExclusiveRoutes.some(
-        (r) => pathname === r || pathname.startsWith(`${r}/`)
-      );
+  // 3. If a Coach (authenticated or Demo Coach) tries to access athlete-exclusive routes -> redirect directly to /dashboard
+  const effectiveRole = user?.user_metadata?.role || (demoCookie === 'coach' ? 'coach' : undefined);
+  if (effectiveRole === 'coach') {
+    // Only onboarding (Garmin BYOK key setup) is athlete-exclusive;
+    // Coaches have full access to /dashboard, /activities, /fitness, /recovery, /records, and /settings
+    const athleteExclusiveRoutes = ['/onboarding'];
+    const isAthleteRoute = athleteExclusiveRoutes.some(
+      (r) => pathname === r || pathname.startsWith(`${r}/`)
+    );
 
-      if (isAthleteRoute) {
-        const url = request.nextUrl.clone();
-        url.pathname = '/dashboard';
-        url.search = '';
+    if (isAthleteRoute) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/dashboard';
+      url.search = '';
 
-        const redirectResponse = NextResponse.redirect(url);
-        supabaseResponse.cookies.getAll().forEach((cookie) => {
-          redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
-        });
-        return redirectResponse;
-      }
+      const redirectResponse = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
+      });
+      return redirectResponse;
     }
   }
 

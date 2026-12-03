@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: 'Sinkronisasi simulasi berhasil (Demo Mode: 35 sesi atlet Bimo Pratama tetap statis & terlindungi).',
+      message: 'Sinkronisasi simulasi berhasil (Demo Mode: 35 sesi atlet Muhammad Aziz Mufashal tetap statis & terlindungi).',
       syncedCount: existing.length,
       newCount: 0,
       updatedCount: 0,

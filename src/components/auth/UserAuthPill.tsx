@@ -19,11 +19,15 @@ export default function UserAuthPill({ isCompact = false }: Props) {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [isDemo, setIsDemo] = useState(false);
+  const [demoMode, setDemoMode] = useState<'none' | 'athlete' | 'coach'>('none');
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      setIsDemo(document.cookie.includes('pulse_demo_mode=1'));
+      if (document.cookie.includes('pulse_demo_mode=coach')) {
+        setDemoMode('coach');
+      } else if (document.cookie.includes('pulse_demo_mode=1')) {
+        setDemoMode('athlete');
+      }
     }
 
     async function loadUser() {
@@ -66,8 +70,15 @@ export default function UserAuthPill({ isCompact = false }: Props) {
     );
   }
 
-  // Demo Mode Active (Bimo Pratama Simulation)
-  if (!user && isDemo) {
+  // Demo Mode Active (Muhammad Aziz Mufashal Athlete OR Silvani Putri Coach Simulation)
+  if (!user && demoMode !== 'none') {
+    const isDemoCoach = demoMode === 'coach';
+    const demoName = isDemoCoach ? 'Silvani Putri' : 'Muhammad Aziz Mufashal';
+    const demoInitials = isDemoCoach ? 'SP' : 'MA';
+    const demoBadge = isDemoCoach
+      ? (isId ? 'MODE DEMO COACH' : 'DEMO COACH')
+      : (isId ? 'MODE DEMO ATLET' : 'DEMO ATHLETE');
+
     const handleExitDemo = () => {
       document.cookie = 'pulse_demo_mode=; path=/; max-age=0; SameSite=Lax';
       window.location.href = '/login';
@@ -77,10 +88,14 @@ export default function UserAuthPill({ isCompact = false }: Props) {
       return (
         <div className="flex flex-col items-center gap-1.5">
           <div
-            title="Bimo Pratama (DEMO ATLET)"
-            className="w-9 h-9 flex items-center justify-center bg-amber-500 text-black font-mono font-black text-xs border border-amber-400 shadow-sm"
+            title={`${demoName} (${demoBadge})`}
+            className={`w-9 h-9 flex items-center justify-center font-mono font-black text-xs border shadow-sm ${
+              isDemoCoach
+                ? 'bg-cyan-500 text-black border-cyan-400'
+                : 'bg-amber-500 text-black border-amber-400'
+            }`}
           >
-            BP
+            {demoInitials}
           </div>
           <button
             type="button"
@@ -95,18 +110,36 @@ export default function UserAuthPill({ isCompact = false }: Props) {
     }
 
     return (
-      <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 shadow-sm font-mono space-y-2">
+      <div
+        className={`p-2.5 border shadow-sm font-mono space-y-2 ${
+          isDemoCoach
+            ? 'bg-cyan-50 dark:bg-cyan-950/30 border-cyan-300 dark:border-cyan-700/60'
+            : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 shrink-0 flex items-center justify-center bg-amber-500 text-black font-black text-xs border border-amber-600 shadow-sm">
-              BP
+            <div
+              className={`w-7 h-7 shrink-0 flex items-center justify-center font-black text-xs border shadow-sm ${
+                isDemoCoach
+                  ? 'bg-cyan-500 text-black border-cyan-600'
+                  : 'bg-amber-500 text-black border-amber-600'
+              }`}
+            >
+              {demoInitials}
             </div>
             <div className="min-w-0">
               <span className="block text-xs font-black text-slate-900 dark:text-white truncate">
-                Bimo Pratama
+                {demoName}
               </span>
-              <span className="block text-[9px] text-amber-700 dark:text-amber-400 font-bold uppercase truncate">
-                ⚡ {isId ? 'MODE DEMO ATLET' : 'DEMO ATHLETE'}
+              <span
+                className={`block text-[9px] font-bold uppercase truncate ${
+                  isDemoCoach
+                    ? 'text-cyan-700 dark:text-cyan-400'
+                    : 'text-amber-700 dark:text-amber-400'
+                }`}
+              >
+                ⚡ {demoBadge}
               </span>
             </div>
           </div>
@@ -114,7 +147,7 @@ export default function UserAuthPill({ isCompact = false }: Props) {
           <button
             type="button"
             onClick={handleExitDemo}
-            className="px-2 py-1 text-[10px] font-bold bg-amber-100 hover:bg-rose-100 dark:bg-amber-950/60 dark:hover:bg-rose-950/60 text-amber-900 dark:text-amber-200 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-300 dark:border-amber-700 hover:border-rose-400 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+            className="px-2 py-1 text-[10px] font-bold bg-white/80 hover:bg-rose-100 dark:bg-black/40 dark:hover:bg-rose-950/60 text-slate-800 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300 dark:border-zinc-700 hover:border-rose-400 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
             title={isId ? 'Keluar dari Mode Demo' : 'Exit Demo Mode'}
           >
             <LogOut className="w-3 h-3" />

@@ -50,7 +50,7 @@ export default async function DashboardPage() {
         <CoachDashboard
           coachName={fullName}
           coachEmail={userEmail}
-          userId={user?.id || ''}
+          userId={user?.id || (isDemoMode ? 'demo-coach-silvani' : '')}
         />
       </div>
     );
